@@ -854,16 +854,25 @@
       };
 
       // --- STORAGE HELPERS (safe try/catch) ---
+      const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+      const MODEL_PREF_REV = '2';
       function loadStorage() {
         try {
           const savedKey = localStorage.getItem('callmate_api_key');
           if (savedKey) state.apiKey = savedKey;
           const savedModel = localStorage.getItem('callmate_model');
           const validModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
-          if (savedModel && validModels.includes(savedModel)) {
+          // One-time migration: browsers that saved a model before the switch to
+          // flash-lite kept using the old (slower) model, because the saved value
+          // overrode the new default. Reset it once; later manual choices persist.
+          if (localStorage.getItem('callmate_model_rev') !== MODEL_PREF_REV) {
+            state.model = DEFAULT_MODEL;
+            localStorage.setItem('callmate_model', DEFAULT_MODEL);
+            localStorage.setItem('callmate_model_rev', MODEL_PREF_REV);
+          } else if (savedModel && validModels.includes(savedModel)) {
             state.model = savedModel;
           } else {
-            state.model = 'gemini-3.5-flash-lite';
+            state.model = DEFAULT_MODEL;
           }
           const savedNotes = localStorage.getItem('callmate_notes');
           if (savedNotes) state.notes = JSON.parse(savedNotes);
@@ -1093,11 +1102,17 @@
       let currentAudioSource = null;
       let ttsWatchdogId = null;
 
+      // Speech queue: a reply is spoken sentence by sentence, so the first
+      // sentence can start playing while the rest is still streaming in.
+      // Every stop/new reply bumps the id so stale utterance callbacks are ignored.
+      let ttsQueue = { id: 0, pending: 0, finished: true, keep: [] };
+
       function stopAllSpeech() {
         if (ttsWatchdogId) {
           clearTimeout(ttsWatchdogId);
           ttsWatchdogId = null;
         }
+        ttsQueue = { id: ttsQueue.id + 1, pending: 0, finished: true, keep: [] };
         if (currentAudioSource) {
           try { currentAudioSource.stop(); } catch (e) {}
           currentAudioSource = null;
@@ -1109,6 +1124,7 @@
             }
           } catch (e) {}
         }
+        currentUtterance = null;
         state.isSpeaking = false;
         updateCallHeader();
       }
@@ -1220,81 +1236,150 @@
         }
       }
 
-      function speakWithBrowserTTS(text) {
+      function pickBrowserVoice() {
+        if (availableVoices.length === 0) populateVoices();
+        let chosen = null;
+        if (state.voiceURI) {
+          chosen = availableVoices.find(v => v.voiceURI === state.voiceURI);
+        }
+        if (!chosen && availableVoices.length > 0) {
+          const lang = (state.lang || 'en-US').toLowerCase();
+          chosen = availableVoices.find(v => v.localService && v.lang.toLowerCase() === lang)
+            || availableVoices.find(v => v.localService && v.lang.toLowerCase().startsWith('en'))
+            || availableVoices.find(v => v.lang.toLowerCase() === lang)
+            || availableVoices[0];
+        }
+        return chosen;
+      }
+
+      // Start a new speech queue (cancels anything currently playing).
+      function beginSpeechQueue() {
+        stopAllSpeech();
+        ttsQueue.finished = false;
+        return ttsQueue.id;
+      }
+
+      function onSpeechQueueDrained(qid) {
+        if (qid !== ttsQueue.id) return;
+        if (ttsQueue.pending > 0 || !ttsQueue.finished) return;
+        state.isSpeaking = false;
+        currentUtterance = null;
+        updateCallHeader();
+        autoRestartListening();
+      }
+
+      // Mark that no more text will be added; restarts the mic once playback ends.
+      function finishSpeechQueue(qid) {
+        if (qid !== ttsQueue.id) return;
+        ttsQueue.finished = true;
+        onSpeechQueueDrained(qid);
+      }
+
+      function enqueueSpeech(qid, text) {
+        const chunk = (text || '').trim();
+        if (!chunk || qid !== ttsQueue.id) return;
         if (!('speechSynthesis' in window)) {
-          showToast('이 화면에서는 브라우저 음성이 지원되지 않습니다.');
-          autoRestartListening();
+          if (ttsQueue.keep.length === 0) {
+            showToast('이 화면에서는 브라우저 음성이 지원되지 않습니다.');
+          }
+          ttsQueue.keep.push(null);
           return;
         }
         try {
-          stopAllSpeech();
-          if (availableVoices.length === 0) populateVoices();
-
-          const utter = new SpeechSynthesisUtterance(text);
+          const utter = new SpeechSynthesisUtterance(chunk);
           utter.lang = state.lang || 'en-US';
           utter.rate = state.speed || 1.0;
           utter.volume = 1.0;
-
-          let chosen = null;
-          if (state.voiceURI) {
-            chosen = availableVoices.find(v => v.voiceURI === state.voiceURI);
-          }
-          if (!chosen && availableVoices.length > 0) {
-            chosen = availableVoices.find(v => v.localService && v.lang.toLowerCase() === state.lang.toLowerCase())
-              || availableVoices.find(v => v.localService && v.lang.toLowerCase().startsWith('en'))
-              || availableVoices.find(v => v.lang.toLowerCase() === state.lang.toLowerCase())
-              || availableVoices[0];
-          }
+          const chosen = pickBrowserVoice();
           if (chosen) utter.voice = chosen;
 
-          currentUtterance = utter;
+          const isFirst = ttsQueue.keep.length === 0;
+          // Keep a reference: Chrome can garbage-collect queued utterances and
+          // then never fire onend, which would leave the mic closed.
+          ttsQueue.keep.push(utter);
+          ttsQueue.pending++;
           let started = false;
+          let settled = false;
+          const settle = () => {
+            if (settled) return;
+            settled = true;
+            if (qid !== ttsQueue.id) return;
+            ttsQueue.pending = Math.max(0, ttsQueue.pending - 1);
+            onSpeechQueueDrained(qid);
+          };
 
           utter.onstart = () => {
             started = true;
+            if (qid !== ttsQueue.id) return;
             if (ttsWatchdogId) {
               clearTimeout(ttsWatchdogId);
               ttsWatchdogId = null;
             }
+            currentUtterance = utter;
             state.isSpeaking = true;
             updateCallHeader();
           };
-          utter.onend = () => {
-            state.isSpeaking = false;
-            currentUtterance = null;
-            updateCallHeader();
-            autoRestartListening();
-          };
+          utter.onend = settle;
           utter.onerror = (ev) => {
-            state.isSpeaking = false;
-            currentUtterance = null;
-            updateCallHeader();
             const errCode = ev && ev.error ? ev.error : '';
-            if (errCode !== 'canceled' && errCode !== 'interrupted') {
+            if (qid === ttsQueue.id && errCode !== 'canceled' && errCode !== 'interrupted') {
               showToast('브라우저 기본 음성이 차단되었습니다. 기기 설정에서 음성 재생 권한을 확인해 주세요.');
             }
+            settle();
           };
 
-          // Synchronous speak() preserves user-gesture activation
           window.speechSynthesis.resume();
           window.speechSynthesis.speak(utter);
 
-          // Watchdog: detect silent preview-environment block
-          ttsWatchdogId = setTimeout(() => {
-            if (!started && !window.speechSynthesis.speaking) {
-              showToast('현재 미리보기 창에서는 브라우저 기본 음성이 차단되어 있습니다.');
-            }
-          }, 950);
+          if (isFirst) {
+            // Watchdog: detect a silent block (e.g. embedded preview windows).
+            ttsWatchdogId = setTimeout(() => {
+              if (!started && !window.speechSynthesis.speaking) {
+                showToast('현재 미리보기 창에서는 브라우저 기본 음성이 차단되어 있습니다.');
+              }
+            }, 1500);
+          }
         } catch (e) {
-          state.isSpeaking = false;
-          updateCallHeader();
-          autoRestartListening();
+          onSpeechQueueDrained(qid);
         }
       }
 
-      async function speakText(text) {
-        if (!text) return;
-        // Unlock AudioContext immediately while inside user gesture
+      // Index just after the last complete sentence in text (searching from `from`),
+      // or `from` if no sentence has finished yet.
+      function lastSentenceBoundary(text, from) {
+        const re = /[.!?…]+["')\]]?(?=\s)/g;
+        re.lastIndex = from;
+        let idx = from;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          idx = m.index + m[0].length;
+        }
+        return idx;
+      }
+
+      // Split a full text into sentence-sized chunks (short utterances also avoid
+      // Chrome's habit of cutting off long utterances after ~15 seconds).
+      function splitIntoSpeechChunks(text) {
+        const chunks = [];
+        let from = 0;
+        const re = /[.!?…]+["')\]]?(?=\s)/g;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const end = m.index + m[0].length;
+          chunks.push(text.slice(from, end));
+          from = end;
+        }
+        chunks.push(text.slice(from));
+        return chunks.map(c => c.trim()).filter(Boolean);
+      }
+
+      function speakWithBrowserTTS(text) {
+        const qid = beginSpeechQueue();
+        splitIntoSpeechChunks(text).forEach(chunk => enqueueSpeech(qid, chunk));
+        finishSpeechQueue(qid);
+      }
+
+      function unlockAudio() {
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
@@ -1302,7 +1387,11 @@
             if (audioCtx.state === 'suspended') audioCtx.resume();
           }
         } catch (e) {}
+      }
 
+      async function speakText(text) {
+        if (!text) return;
+        unlockAudio();
         // Voice playback always uses the browser's built-in TTS (instant, no network
         // round-trip) so replies are heard as soon as the text comes back from Gemini.
         speakWithBrowserTTS(text);
@@ -1443,9 +1532,124 @@
         };
       }
 
-      // --- GEMINI API CALL ---
-      async function fetchGeminiReply(userText) {
-        const sysPrompt = buildSystemPrompt() + `\n\nIMPORTANT: Respond ONLY with valid JSON matching this schema (no markdown fences):
+      // --- GEMINI API CALL (streaming) ---
+      // Model that answered successfully in this session; tried first next time so a
+      // missing/unavailable model doesn't cost an extra failed round-trip every turn.
+      let sessionWorkingModel = null;
+
+      // Read the (possibly still incomplete) JSON string value of `key` from a
+      // partially streamed JSON document. Returns { text, complete } or null.
+      function extractPartialJsonString(src, key) {
+        const m = new RegExp('"' + key + '"\\s*:\\s*"').exec(src);
+        if (!m) return null;
+        let i = m.index + m[0].length;
+        let out = '';
+        let complete = false;
+        const esc = { n: '\n', t: '\t', r: '', b: '', f: '', '"': '"', '\\': '\\', '/': '/' };
+        while (i < src.length) {
+          const ch = src[i];
+          if (ch === '\\') {
+            if (i + 1 >= src.length) break;
+            const nx = src[i + 1];
+            if (nx === 'u') {
+              if (i + 5 >= src.length) break;
+              out += String.fromCharCode(parseInt(src.substr(i + 2, 4), 16));
+              i += 6;
+              continue;
+            }
+            out += Object.prototype.hasOwnProperty.call(esc, nx) ? esc[nx] : nx;
+            i += 2;
+            continue;
+          }
+          if (ch === '"') { complete = true; break; }
+          out += ch;
+          i++;
+        }
+        return { text: out, complete };
+      }
+
+      // One streaming request. Calls onText(fullTextSoFar) as chunks arrive.
+      async function streamGeminiOnce(modelName, body, onText) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.apiKey)}`;
+        const FIRST_BYTE_TIMEOUT_MS = 10000; // no response headers within 10s → give up on this model
+        const IDLE_TIMEOUT_MS = 10000;       // stream stalls for 10s → give up
+        const controller = new AbortController();
+        let timer = setTimeout(() => controller.abort(), FIRST_BYTE_TIMEOUT_MS);
+        const resetTimer = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => controller.abort(), IDLE_TIMEOUT_MS);
+        };
+        let full = '';
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: controller.signal
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const err = new Error(errData?.error?.message || `API 오류 (${res.status})`);
+            err.status = res.status;
+            throw err;
+          }
+          resetTimer();
+          const handleLine = (line) => {
+            const t = line.trim();
+            if (!t.startsWith('data:')) return;
+            const payload = t.slice(5).trim();
+            if (!payload || payload === '[DONE]') return;
+            let json;
+            try { json = JSON.parse(payload); } catch (e) { return; }
+            const parts = json?.candidates?.[0]?.content?.parts || [];
+            let added = false;
+            for (const part of parts) {
+              if (part && typeof part.text === 'string' && !part.thought) {
+                full += part.text;
+                added = true;
+              }
+            }
+            if (added) onText(full);
+          };
+          if (!res.body || !res.body.getReader) {
+            // Very old browsers: no streaming body, parse the whole SSE text at once.
+            (await res.text()).split('\n').forEach(handleLine);
+          } else {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              resetTimer();
+              buffer += decoder.decode(value, { stream: true });
+              let nl;
+              while ((nl = buffer.indexOf('\n')) >= 0) {
+                handleLine(buffer.slice(0, nl));
+                buffer = buffer.slice(nl + 1);
+              }
+            }
+            buffer += decoder.decode();
+            if (buffer) handleLine(buffer);
+          }
+          return full;
+        } catch (e) {
+          if (e.name === 'AbortError') {
+            const err = new Error('요청 시간 초과 — 네트워크 상태를 확인해주세요.');
+            err.partial = full;
+            throw err;
+          }
+          e.partial = full;
+          throw e;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      // onReplyProgress(replyTextSoFar, isComplete) is called while the reply streams,
+      // so the caller can show it and start speaking the first sentence immediately.
+      async function fetchGeminiReply(userText, onReplyProgress) {
+        const sysPrompt = buildSystemPrompt() + `\n\nIMPORTANT: Respond ONLY with valid JSON matching this schema (no markdown fences). Put "reply" first:
 {
   "reply": "Your spoken English response (2-3 sentences, ending with a question)",
   "korean": "Natural Korean translation of your reply",
@@ -1456,69 +1660,93 @@
   "hints": ["Short suggested English reply 1", "Short suggested English reply 2", "Short suggested English reply 3"]
 }`;
 
+        // Recent turns only: a short phone-call context is enough and keeps the
+        // prompt (and time-to-first-token) small.
         const contents = state.messages
-          .filter(m => m.role === 'user' || m.role === 'tutor')
-          .slice(-10)
+          .filter(m => (m.role === 'user' || m.role === 'tutor') && m.en)
+          .slice(-8)
           .map(m => ({
             role: m.role === 'user' ? 'user' : 'model',
             parts: [{ text: m.en }]
           }));
 
-        const candidateModels = [state.model, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
+        const responseSchema = {
+          type: 'OBJECT',
+          properties: {
+            reply: { type: 'STRING' },
+            korean: { type: 'STRING' },
+            feedback: {
+              type: 'OBJECT',
+              properties: { better: { type: 'STRING' }, tip: { type: 'STRING' } },
+              propertyOrdering: ['better', 'tip']
+            },
+            hints: { type: 'ARRAY', items: { type: 'STRING' } }
+          },
+          required: ['reply', 'korean', 'feedback', 'hints'],
+          // "reply" must stream first so speech can start before the rest arrives.
+          propertyOrdering: ['reply', 'korean', 'feedback', 'hints']
+        };
+
+        const buildBody = (lean) => ({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents,
+          generationConfig: lean ? {
+            temperature: 0.75,
+            maxOutputTokens: 600,
+            responseMimeType: 'application/json'
+          } : {
+            temperature: 0.75,
+            maxOutputTokens: 600,
+            responseMimeType: 'application/json',
+            responseSchema,
+            // Short conversational reply, not a reasoning task: Gemini 3.x uses
+            // thinkingLevel ("minimal" = fastest). thinkingBudget is legacy.
+            thinkingConfig: { thinkingLevel: 'minimal' }
+          }
+        });
+
+        const candidateModels = [sessionWorkingModel, state.model, DEFAULT_MODEL, 'gemini-3.6-flash', 'gemini-3.8-flash']
           .filter((v, i, a) => v && a.indexOf(v) === i);
 
-        let data = null;
+        const onText = (full) => {
+          const r = extractPartialJsonString(full, 'reply');
+          if (r && r.text && onReplyProgress) onReplyProgress(r.text, r.complete);
+        };
+
+        let raw = null;
         let lastErr = '';
-        const REQUEST_TIMEOUT_MS = 15000;
         for (const modelName of candidateModels) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-          let res;
-          try {
-            res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: sysPrompt }] },
-                contents,
-                generationConfig: {
-                  temperature: 0.75,
-                  responseMimeType: 'application/json',
-                  // This is a short conversational reply, not a reasoning task —
-                  // skip the model's internal "thinking" pass to cut latency.
-                  thinkingConfig: { thinkingBudget: 0 }
-                }
-              }),
-              signal: controller.signal
-            });
-          } catch (fetchErr) {
-            lastErr = fetchErr.name === 'AbortError'
-              ? `요청 시간 초과(${REQUEST_TIMEOUT_MS / 1000}초) — 네트워크 상태를 확인해주세요.`
-              : (fetchErr.message || '네트워크 오류로 요청에 실패했습니다.');
-            continue;
-          } finally {
-            clearTimeout(timeoutId);
-          }
-          if (res.ok) {
-            data = await res.json();
-            if (modelName !== state.model) {
-              state.model = modelName;
-              saveStorage();
+          // Try the fast config first; if the model rejects an option (HTTP 400),
+          // retry the same model once with a plain JSON-mode request.
+          for (const lean of [false, true]) {
+            try {
+              raw = await streamGeminiOnce(modelName, buildBody(lean), onText);
+              sessionWorkingModel = modelName;
+            } catch (err) {
+              lastErr = err.message || '네트워크 오류로 요청에 실패했습니다.';
+              if (err.partial && extractPartialJsonString(err.partial, 'reply')?.text) {
+                // Part of the reply already arrived (and may be playing) — use it.
+                raw = err.partial;
+                sessionWorkingModel = modelName;
+              } else if (err.status === 400 && !lean) {
+                continue;
+              }
             }
             break;
-          } else {
-            const errData = await res.json().catch(() => ({}));
-            lastErr = errData?.error?.message || `API 오류 (${res.status})`;
           }
+          if (raw !== null) break;
         }
 
-        if (!data) {
+        if (raw === null) {
           throw new Error(lastErr || 'API 응답을 받지 못했습니다.');
         }
-        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-        const parsed = JSON.parse(cleaned);
+        const cleaned = raw.replace(/^\s*```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        let parsed = null;
+        try { parsed = JSON.parse(cleaned); } catch (e) { parsed = null; }
+        if (!parsed) {
+          const partialReply = extractPartialJsonString(cleaned, 'reply');
+          parsed = { reply: partialReply ? partialReply.text : '' };
+        }
         return {
           en: parsed.reply || "That's interesting! Could you tell me a little more about that?",
           ko: parsed.korean || '',
@@ -1547,10 +1775,55 @@
         renderSuggestedReplies([]);
 
         let replyObj = null;
+        let tutorMsg = null;   // created as soon as the first words stream in
+        let speechQid = null;  // speech queue for this reply
+        let spokenUpTo = 0;    // how much of the reply has been handed to TTS
+        let renderPending = false;
+
+        const scheduleRender = () => {
+          if (renderPending) return;
+          renderPending = true;
+          requestAnimationFrame(() => {
+            renderPending = false;
+            renderMessages();
+          });
+        };
+
+        const onReplyProgress = (replyText, complete) => {
+          if (!state.inCall) return;
+          if (!tutorMsg) {
+            tutorMsg = {
+              id: 't_' + Date.now(),
+              role: 'tutor',
+              en: '',
+              ko: '',
+              showKo: false,
+              feedback: null,
+              streaming: true
+            };
+            state.messages.push(tutorMsg);
+          }
+          tutorMsg.en = replyText;
+          scheduleRender();
+
+          // Speak each sentence as soon as it is complete instead of waiting for
+          // the whole JSON (translation, feedback, hints) to finish generating.
+          if (state.autoSpeak) {
+            if (speechQid === null) {
+              unlockAudio();
+              speechQid = beginSpeechQueue();
+            }
+            const upto = complete ? replyText.length : lastSentenceBoundary(replyText, spokenUpTo);
+            if (upto > spokenUpTo) {
+              enqueueSpeech(speechQid, replyText.slice(spokenUpTo, upto));
+              spokenUpTo = upto;
+            }
+          }
+        };
 
         if (state.apiKey) {
           try {
-            replyObj = await fetchGeminiReply(clean);
+            replyObj = await fetchGeminiReply(clean, onReplyProgress);
           } catch (err) {
             showToast(`Gemini API 연결 실패: ${err.message} (체험 응답으로 대체합니다)`);
           }
@@ -1571,20 +1844,36 @@
         }
 
         state.isLoading = false;
-        const tutorMsg = {
-          id: 't_' + Date.now(),
-          role: 'tutor',
-          en: replyObj.en,
-          ko: replyObj.ko,
-          showKo: false,
-          feedback: replyObj.feedback
-        };
-        state.messages.push(tutorMsg);
+        if (tutorMsg) {
+          tutorMsg.en = replyObj.en;
+          tutorMsg.ko = replyObj.ko;
+          tutorMsg.feedback = replyObj.feedback;
+          delete tutorMsg.streaming;
+        } else {
+          tutorMsg = {
+            id: 't_' + Date.now(),
+            role: 'tutor',
+            en: replyObj.en,
+            ko: replyObj.ko,
+            showKo: false,
+            feedback: replyObj.feedback
+          };
+          state.messages.push(tutorMsg);
+        }
         renderMessages();
         renderSuggestedReplies(replyObj.hints || []);
 
+        if (!state.inCall) return;
         if (state.autoSpeak) {
-          speakText(tutorMsg.en);
+          if (speechQid !== null) {
+            // Speak whatever part of the final reply hasn't been queued yet.
+            if (tutorMsg.en.length > spokenUpTo) {
+              enqueueSpeech(speechQid, tutorMsg.en.slice(spokenUpTo));
+            }
+            finishSpeechQueue(speechQid);
+          } else {
+            speakText(tutorMsg.en);
+          }
         } else {
           autoRestartListening();
         }
@@ -1639,7 +1928,7 @@
 
       function endCall() {
         stopListening();
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        stopAllSpeech();
         if (state.timerId) {
           clearInterval(state.timerId);
           state.timerId = null;
@@ -1854,7 +2143,8 @@
           els.chatMessages.appendChild(wrap);
         });
 
-        if (state.isLoading) {
+        const lastMsg = state.messages[state.messages.length - 1];
+        if (state.isLoading && !(lastMsg && lastMsg.streaming)) {
           const loading = document.createElement('div');
           loading.className = 'flex items-center gap-2 text-xs text-slate-500 px-2';
           loading.innerHTML = `
