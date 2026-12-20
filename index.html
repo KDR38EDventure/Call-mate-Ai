@@ -260,7 +260,8 @@
             <select id="selectTopic"
               class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
               <option value="daily">일상 스몰토크 & 근황 나누기</option>
-              <option value="drama">넷플릭스·미드 수다 (Emily in Paris · The Walking Dead)</option>
+              <option value="emily">미드 수다 · Emily in Paris (에밀리 인 파리)</option>
+              <option value="walkingdead">미드 수다 · The Walking Dead (워킹 데드)</option>
               <option value="cafe">해외 여행 · 카페 & 호텔 실전</option>
               <option value="edtech">글로벌 교육 · 에듀테크 교류</option>
               <option value="business">비즈니스 미팅 & 프레젠테이션 Q&A</option>
@@ -807,48 +808,94 @@
             }
           ]
         },
-        drama: {
-          label: '넷플릭스·미드 수다 (Emily in Paris · The Walking Dead)',
+        emily: {
+          label: '미드 수다 · Emily in Paris (에밀리 인 파리)',
           missions: [
-            { text: '재밌게 본 드라마·이유 말하기', keywords: ['emily', 'paris', 'walking', 'dead', 'netflix', 'show', 'drama', 'series', 'watch', 'binge', 'love', 'fun'] },
-            { text: '최애 캐릭터·명장면 소개', keywords: ['character', 'favorite', 'scene', 'episode', 'daryl', 'rick', 'gabriel', 'mindy', 'sylvie', 'glenn', 'funny', 'intense'] },
-            { text: '주인공이라면? 가정법 말하기', keywords: ['would', 'if', 'survive', 'paris', 'zombie', 'choose', 'live', 'try', 'imagine'] }
+            { text: '에밀리 인 파리 매력 말하기', keywords: ['emily', 'paris', 'france', 'french', 'fashion', 'romantic', 'fun', 'love', 'lifestyle', 'pretty', 'marketing'] },
+            { text: '최애 캐릭터·장면 소개하기', keywords: ['sylvie', 'gabriel', 'mindy', 'alfie', 'camille', 'luc', 'julien', 'character', 'favorite', 'scene', 'funny', 'chic'] },
+            { text: '파리 직장·문화 차이 말하기', keywords: ['culture', 'work', 'boss', 'office', 'life', 'balance', 'live', 'would', 'if', 'coffee', 'croissant'] }
           ],
           openings: {
-            en: "Hey! I'm so excited to chat about TV shows today. I heard you really enjoyed Emily in Paris and The Walking Dead—such a fun contrast! Which one would you like to talk about first, and what hooked you?",
-            ko: "안녕하세요! 오늘 드라마 이야기를 나누게 되어 정말 신나요. '에밀리 인 파리'랑 '워킹 데드'를 재밌게 보셨다고 들었어요—분위기가 완전히 달라서 더 재밌는 조합이네요! 어떤 작품부터 이야기해 볼까요? 어떤 매력에 빠지셨나요?"
+            en: "Bonjour! I'm so excited to talk about Emily in Paris today. From the gorgeous Parisian streets to the funny culture clashes at Savoir, what made you enjoy the show the most?",
+            ko: "봉주르! 오늘 '에밀리 인 파리' 이야기를 나누게 되어 정말 신나요. 아름다운 파리 거리부터 사부아르 직장에서의 유쾌한 문화 충돌까지, 어떤 점이 가장 재미있으셨나요?"
           },
           hints: [
-            "I loved Emily in Paris because the Parisian lifestyle and culture clashes are so fun!",
-            "The Walking Dead kept me on the edge of my seat—the characters are unforgettable.",
-            "They're totally different vibes, which is why I enjoyed switching between them!"
+            "I loved the Parisian scenery and the bright, stylish vibe of the show!",
+            "The culture clash between American workaholic energy and French work-life balance was hilarious.",
+            "It's such a fun, light show to watch after a busy day."
           ],
           turns: [
             {
-              en: "That's such a great reason! Who was your favorite character in the show, and was there a scene that really stuck with you?",
-              ko: "정말 공감되는 이유네요! 그 드라마에서 가장 좋아했던 캐릭터는 누구였고, 특히 기억에 남는 명장면이 있었나요?",
+              en: "Right? It feels like a mini vacation to Paris! Who is your favorite character in Emily in Paris—Sylvie, Gabriel, Mindy, or someone else?",
+              ko: "맞아요! 파리로 짧은 여행을 떠난 기분이 들죠. '에밀리 인 파리'에서 가장 좋아하는 캐릭터는 누구인가요? 실비, 가브리엘, 민디, 아니면 다른 인물인가요?",
               hints: [
-                "I really liked Sylvie in Emily in Paris—she's so chic and sharp.",
-                "Daryl from The Walking Dead is my favorite because he's loyal and tough.",
-                "I loved the culture shock moments when Emily first started working in Paris."
+                "Sylvie is my favorite—she's so chic, sharp, and confident!",
+                "I love Mindy because she's a great friend and an amazing singer.",
+                "Gabriel is charming, though his love triangle with Emily gets dramatic!"
               ]
             },
             {
-              en: "I totally agree—that makes the story so compelling! Now for a fun 'what if' question: if you suddenly lived inside that world, how would you handle it?",
-              ko: "완전 공감해요—그래서 이야기가 훨씬 몰입감 있죠! 재미있는 상상 질문 하나 해볼게요. 만약 갑자기 그 드라마 속 세상에 살게 된다면 어떻게 대처하실 것 같아요?",
+              en: "Great pick! If you suddenly got a job offer in Paris like Emily without speaking much French, would you take it? What would you do first?",
+              ko: "정말 좋은 선택이네요! 만약 에밀리처럼 프랑스어를 잘 못하는데 갑자기 파리에서 일할 기회가 온다면 수락하시겠어요? 가장 먼저 무엇을 해보고 싶으신가요?",
               hints: [
-                "If I lived in Paris, I'd definitely learn French first and visit a new bakery every morning.",
-                "In a zombie apocalypse, I'd focus on building a trustworthy team right away.",
-                "Honestly, I'd much rather survive Parisian office politics than zombies!"
+                "I'd definitely say yes and visit a cozy Parisian café on my first morning!",
+                "I'd be nervous about the language barrier, so I'd start taking French classes right away.",
+                "I'd love to explore the museums and try fresh croissants every day."
               ]
             },
             {
-              en: "Haha, I love that answer! Talking about shows we genuinely enjoy is one of the best ways to practice natural English. Are there any other series on your watchlist next?",
-              ko: "하하, 정말 센스 있는 답변이에요! 진짜 재밌게 본 드라마 이야기를 나누는 게 자연스러운 영어 회화 연습에 최고죠. 다음에 보려고 찜해 둔 다른 시리즈도 있나요?",
+              en: "That sounds like a dream! Honestly, Emily's workplace stories are also super fun to compare with Korean office culture. Which episode or moment made you laugh out loud?",
+              ko: "정말 꿈같은 계획이네요! 에밀리의 직장 이야기도 한국 직장 문화와 비교하면 꽤 재밌죠. 가장 크게 웃었던 에피소드나 장면이 기억나시나요?",
               hints: [
-                "I'm looking for another light comedy-drama like Emily in Paris.",
-                "I want to try watching English shows with English subtitles next.",
-                "Do you have any fun Netflix recommendations for English learners?"
+                "When Emily's coworkers refused to talk about work on the weekend!",
+                "Every time Emily tried to pitch an overly enthusiastic marketing idea.",
+                "Her funny French pronunciation mistakes made me laugh a lot."
+              ]
+            }
+          ]
+        },
+        walkingdead: {
+          label: '미드 수다 · The Walking Dead (워킹 데드)',
+          missions: [
+            { text: '워킹 데드 몰입 포인트 말하기', keywords: ['walking', 'dead', 'zombie', 'walker', 'survive', 'survival', 'intense', 'thrilling', 'story', 'human', 'group'] },
+            { text: '최애 캐릭터·명장면 소개하기', keywords: ['daryl', 'rick', 'glenn', 'michonne', 'carol', 'negan', 'maggie', 'character', 'favorite', 'scene', 'loyal', 'brave'] },
+            { text: '좀비 아포칼립스 생존 전략 말하기', keywords: ['if', 'would', 'team', 'food', 'safe', 'hide', 'weapon', 'leader', 'plan', 'trust', 'survive'] }
+          ],
+          openings: {
+            en: "Hey! Ready to talk about The Walking Dead? It's not just about zombies—it's really about survival and human nature. What got you hooked on the series?",
+            ko: "안녕하세요! '워킹 데드' 이야기 나눌 준비 되셨나요? 단순한 좀비물이 아니라 생존과 인간 본성에 대한 이야기죠. 어떤 점에 푹 빠지셨나요?"
+          },
+          hints: [
+            "The tension and plot twists kept me on the edge of my seat every episode!",
+            "I loved how the characters grew and formed a real family to survive.",
+            "It's fascinating how humans can be scarier than the walkers."
+          ],
+          turns: [
+            {
+              en: "Totally! The character arcs are what make it unforgettable. Who is your all-time favorite survivor—Rick, Daryl, Glenn, Michonne, or Carol?",
+              ko: "완전 공감해요! 캐릭터들의 성장 서사가 정말 잊히지 않죠. 역대 최애 생존자는 누구인가요? 릭, 데릴, 글렌, 미숀, 캐롤 중에 있으신가요?",
+              hints: [
+                "Daryl is my favorite because he's super loyal, calm, and resourceful.",
+                "I really liked Glenn—he brought hope and humanity to the group.",
+                "Rick's leadership under extreme pressure was really impressive."
+              ]
+            },
+            {
+              en: "Such an iconic character! Now for the ultimate question: if a zombie apocalypse actually happened tomorrow, what would your survival strategy be?",
+              ko: "정말 상징적인 캐릭터죠! 이제 핵심 질문이에요: 만약 내일 당장 좀비 아포칼립스가 터진다면, 선생님의 생존 전략은 무엇일까요?",
+              hints: [
+                "First, I'd gather food, water, and a small team of people I truly trust.",
+                "I'd head away from crowded cities and find a quiet, defensible place.",
+                "Honestly, I'd probably try to team up with someone like Daryl right away!"
+              ]
+            },
+            {
+              en: "Smart plan—teamwork really is everything in that world! Was there a particular season or scene that shocked you the most?",
+              ko: "현명한 전략이네요—그 세계에선 정말 팀워크가 전부죠! 보시면서 가장 충격적이거나 기억에 남았던 시즌이나 장면이 있나요?",
+              hints: [
+                "The early seasons when Rick first woke up in the empty hospital were iconic.",
+                "Negan's first appearance was one of the most intense TV moments ever.",
+                "The prison arc was my favorite part of the whole show."
               ]
             }
           ]
@@ -1255,7 +1302,8 @@
           `Student Level: ${levelMap[state.level]}.`,
           `Learning Mode: ${state.mode === 'debate' ? 'Structured friendly debate (respectfully challenge their viewpoint and ask for reasons/examples)' : state.mode === 'roleplay' ? 'Realistic scenario roleplay with clear goals' : 'Relaxed free-talk conversation'}.`,
           `Conversation Topic: ${topicLabel}.`,
-          state.topic === 'drama' ? `Context: The student genuinely enjoyed watching "Emily in Paris" and "The Walking Dead" (and may mention other shows too). Chat enthusiastically like a fellow TV-show fan about characters, favorite scenes, culture clashes, and fun "what if you were in the show?" questions.` : '',
+          state.topic === 'emily' ? `Context: Chat enthusiastically like a fellow fan of the Netflix series "Emily in Paris"—discuss characters (Emily, Sylvie, Gabriel, Mindy, Alfie, Luc), French vs. American/Korean work-life culture clashes, Parisian food/fashion, and fun "what if you moved to Paris?" questions.` : '',
+          state.topic === 'walkingdead' ? `Context: Chat enthusiastically like a fellow fan of "The Walking Dead"—discuss favorite survivors (Rick, Daryl, Glenn, Michonne, Carol, Negan), unforgettable seasons/scenes, leadership and human-nature dilemmas, and fun "what would your zombie apocalypse survival plan be?" questions.` : '',
           `Correction Style: ${corrMap[state.correction]}`,
           state.customInstruction ? `Additional Rules: ${state.customInstruction}` : '',
           `Speak as if we are on a friendly 1-on-1 English phone call. Keep responses spoken-friendly (2-3 sentences max) and always end with a natural follow-up question.`
