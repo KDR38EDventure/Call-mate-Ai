@@ -1445,6 +1445,9 @@
 
       // --- STT (Speech Recognition) ---
       let recognition = null;
+      let sttSilenceTimer = null;
+      let sttDiscardOnEnd = false;
+      const STT_SILENCE_MS = 2200;
       const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 
       // Set once the browser/OS reports the mic permission as blocked, so the
@@ -1462,6 +1465,13 @@
         startListening();
       }
 
+      function clearSttSilenceTimer() {
+        if (sttSilenceTimer) {
+          clearTimeout(sttSilenceTimer);
+          sttSilenceTimer = null;
+        }
+      }
+
       function startListening() {
         if (!state.inCall) return;
         if (!SpeechRecognitionAPI) {
@@ -1470,72 +1480,101 @@
           return;
         }
         if (state.isListening) {
-          stopListening();
+          // User tapped stop button manually -> finish & submit what was spoken
+          stopListening(true);
           return;
         }
         // A direct tap on the mic button always gets a fresh attempt, in case
         // the user has granted the permission since the last block.
         micPermissionBlocked = false;
+        sttDiscardOnEnd = false;
+        clearSttSilenceTimer();
         try {
           stopAllSpeech();
           recognition = new SpeechRecognitionAPI();
           recognition.lang = state.lang || 'en-US';
           recognition.interimResults = true;
-          recognition.continuous = false;
+          recognition.continuous = true;
 
           let finalTranscript = '';
+          let latestTranscript = '';
 
           recognition.onstart = () => {
             state.isListening = true;
             els.interimTranscriptBar.classList.remove('hidden');
-            els.interimText.textContent = '듣고 있어요... 영어로 말씀해 주세요.';
+            els.interimText.textContent = '듣고 있어요... 천천히 영어로 말씀해 주세요. (말 끝 후 2.2초 대기)';
             updateMicButton();
             updateCallHeader();
           };
 
           recognition.onresult = (event) => {
-            let interim = '';
-            for (let i = event.resultIndex; i < event.results.length; i++) {
+            let finalParts = '';
+            let interimParts = '';
+            for (let i = 0; i < event.results.length; i++) {
               const t = event.results[i][0].transcript;
-              if (event.results[i].isFinal) finalTranscript += t;
-              else interim += t;
+              if (event.results[i].isFinal) finalParts += t + ' ';
+              else interimParts += t;
             }
-            els.interimText.textContent = (finalTranscript + interim).trim() || '듣고 있어요...';
+            finalTranscript = finalParts.trim();
+            latestTranscript = (finalParts + interimParts).trim();
+            els.interimText.textContent = latestTranscript || '듣고 있어요...';
+
+            clearSttSilenceTimer();
+            if (latestTranscript) {
+              sttSilenceTimer = setTimeout(() => {
+                if (recognition && state.isListening) {
+                  try { recognition.stop(); } catch (e) {}
+                }
+              }, STT_SILENCE_MS);
+            }
           };
 
           recognition.onerror = (event) => {
+            clearSttSilenceTimer();
             state.isListening = false;
             els.interimTranscriptBar.classList.add('hidden');
             updateMicButton();
             updateCallHeader();
-            if (event.error === 'not-allowed') {
+            const code = event && event.error ? event.error : '';
+            if (code === 'not-allowed' || code === 'service-not-allowed') {
               micPermissionBlocked = true;
-              showToast('마이크 권한이 차단되어 있습니다. 브라우저 주소창의 사이트 설정에서 마이크를 허용한 뒤, 마이크 버튼을 다시 눌러주세요.');
-            } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-              showToast('음성 인식 중 오류가 발생했습니다. 다시 시도하거나 텍스트로 입력해 주세요.');
+              showToast('마이크 또는 음성인식 권한이 차단되어 있습니다. Chrome/Edge 주소창에서 마이크를 허용해 주세요.');
+            } else if (code === 'network') {
+              micPermissionBlocked = true;
+              showToast('현재 브라우저에서는 음성인식 서버 연결이 제한됩니다. 일반 Chrome/Edge에서 열거나 텍스트로 입력해 주세요.');
+            } else if (code === 'audio-capture') {
+              micPermissionBlocked = true;
+              showToast('마이크 장치를 찾을 수 없습니다. 기기 마이크 연결을 확인하거나 텍스트로 입력해 주세요.');
+            } else if (code !== 'no-speech' && code !== 'aborted') {
+              showToast(`음성 인식 오류(${code || 'unknown'}). 다시 시도하거나 텍스트로 입력해 주세요.`);
             }
           };
 
           recognition.onend = () => {
+            clearSttSilenceTimer();
             state.isListening = false;
             els.interimTranscriptBar.classList.add('hidden');
             updateMicButton();
             updateCallHeader();
-            const cleaned = finalTranscript.trim();
-            if (cleaned) {
+            const cleaned = (finalTranscript || latestTranscript).trim();
+            if (!sttDiscardOnEnd && cleaned) {
               handleUserTurn(cleaned);
             }
+            sttDiscardOnEnd = false;
           };
 
           recognition.start();
         } catch (e) {
+          clearSttSilenceTimer();
           state.isListening = false;
           showToast('마이크를 시작할 수 없습니다. 텍스트로 입력해 보세요.');
           updateMicButton();
         }
       }
 
-      function stopListening() {
+      function stopListening(submitSpoken = false) {
+        clearSttSilenceTimer();
+        sttDiscardOnEnd = !submitSpoken;
         if (recognition) {
           try { recognition.stop(); } catch (e) {}
         }
@@ -2500,32 +2539,59 @@
           return;
         }
         stopAllSpeech();
+        let shadowSilenceTimer = null;
+        let shadowSpoken = '';
+        const clearShadowTimer = () => {
+          if (shadowSilenceTimer) {
+            clearTimeout(shadowSilenceTimer);
+            shadowSilenceTimer = null;
+          }
+        };
         try {
           shadowRec = new SpeechRecognitionAPI();
           shadowRec.lang = state.lang || 'en-US';
-          shadowRec.interimResults = false;
-          shadowRec.continuous = false;
+          shadowRec.interimResults = true;
+          shadowRec.continuous = true;
 
           shadowRec.onstart = () => {
             state.isShadowRecording = true;
             els.shadowRecordLabel.textContent = '듣고 있어요... (중지하려면 클릭)';
-            els.shadowStatusMsg.textContent = '지금 문장을 또박또박 읽어 주세요!';
+            els.shadowStatusMsg.textContent = '천천히 문장을 읽어 주세요! (말 끝 후 2초 뒤 자동 채점)';
             els.btnShadowRecord.className = 'inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold shadow-sm transition-all';
           };
           shadowRec.onresult = (ev) => {
-            const transcript = ev.results?.[0]?.[0]?.transcript || '';
-            if (transcript) evaluateShadowing(transcript);
+            let full = '';
+            for (let i = 0; i < ev.results.length; i++) {
+              full += ev.results[i][0].transcript + ' ';
+            }
+            shadowSpoken = full.trim();
+            if (shadowSpoken) {
+              els.shadowStatusMsg.textContent = `인식 중: "${shadowSpoken}"`;
+              clearShadowTimer();
+              shadowSilenceTimer = setTimeout(() => {
+                if (shadowRec && state.isShadowRecording) {
+                  try { shadowRec.stop(); } catch (e) {}
+                }
+              }, 2000);
+            }
           };
-          shadowRec.onerror = () => {
-            showToast('음성이 인식되지 않았습니다. 다시 한 번 말씀해 주세요.');
+          shadowRec.onerror = (ev) => {
+            clearShadowTimer();
+            const code = ev && ev.error ? ev.error : '';
+            if (code !== 'no-speech' && code !== 'aborted') {
+              showToast('음성이 인식되지 않았습니다. Chrome/Edge에서 마이크 권한을 확인해 주세요.');
+            }
           };
           shadowRec.onend = () => {
+            clearShadowTimer();
             state.isShadowRecording = false;
             els.shadowRecordLabel.textContent = '다시 따라 말하기';
             els.btnShadowRecord.className = 'inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all';
+            if (shadowSpoken) evaluateShadowing(shadowSpoken);
           };
           shadowRec.start();
         } catch (e) {
+          clearShadowTimer();
           state.isShadowRecording = false;
           showToast('마이크를 시작할 수 없습니다.');
         }
