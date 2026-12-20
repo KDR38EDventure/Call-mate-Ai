@@ -600,22 +600,25 @@
           <label for="selectModel" class="block text-xs font-semibold text-slate-700 mb-1">사용할 Gemini 모델</label>
           <select id="selectModel"
             class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="gemini-2.5-flash-lite" selected>gemini-2.5-flash-lite (초경량·빠른 응답 · 추천)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (균형·고품질 대화)</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash (안정 폴백)</option>
-            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (경량 폴백)</option>
+            <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (초경량·빠른 응답 · 추천)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (최신 추천 · 빠른 대화)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (무료 등급 안정)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (고성능 무료 등급)</option>
           </select>
         </div>
+        <div id="apiTestResult" class="hidden px-3 py-2 rounded-xl text-xs font-medium border"></div>
       </div>
 
       <div class="flex items-center justify-between gap-2 pt-2">
         <button id="btnClearApiKey" type="button"
           class="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors">
-          키 삭제 (체험 모드로)
+          키 삭제
         </button>
         <div class="flex items-center gap-2">
+          <button id="btnTestApiKey" type="button"
+            class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#1E293B] border border-[#1E293B]">연결 테스트</button>
           <button id="btnCancelApiModal" type="button"
-            class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">취소</button>
+            class="px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">취소</button>
           <button id="btnSaveApiKey" type="button"
             class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">저장 및 연결</button>
         </div>
@@ -951,7 +954,7 @@
         speed: 1.0,
         showHints: true,
         apiKey: '',
-        model: 'gemini-2.5-flash-lite',
+        model: 'gemini-3.5-flash-lite',
         inCall: false,
         callSessionId: 0,
         callSeconds: 0,
@@ -985,7 +988,7 @@
           return fallback;
         }
       }
-      const VALID_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+      const VALID_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen'];
       function loadStorage() {
         try {
           const savedKey = localStorage.getItem('callmate_api_key');
@@ -994,7 +997,7 @@
           if (savedModel && VALID_MODELS.includes(savedModel)) {
             state.model = savedModel;
           } else {
-            state.model = 'gemini-2.5-flash-lite';
+            state.model = 'gemini-3.5-flash-lite';
           }
           const parsedNotes = safeJsonParse(localStorage.getItem('callmate_notes'), []);
           state.notes = Array.isArray(parsedNotes) ? parsedNotes : [];
@@ -1094,6 +1097,8 @@
         btnCloseApiModal: document.getElementById('btnCloseApiModal'),
         btnCancelApiModal: document.getElementById('btnCancelApiModal'),
         btnSaveApiKey: document.getElementById('btnSaveApiKey'),
+        btnTestApiKey: document.getElementById('btnTestApiKey'),
+        apiTestResult: document.getElementById('apiTestResult'),
         btnClearApiKey: document.getElementById('btnClearApiKey'),
         inputApiKey: document.getElementById('inputApiKey'),
         selectModel: document.getElementById('selectModel'),
@@ -1656,9 +1661,6 @@
             temperature: 0.75,
             responseMimeType: 'application/json'
           };
-          if (modelName.startsWith('gemini-2.5')) {
-            genConfig.thinkingConfig = { thinkingBudget: 0 };
-          }
           let res;
           try {
             res = await fetch(url, {
@@ -2406,6 +2408,7 @@
       function openApiModal() {
         els.inputApiKey.value = state.apiKey;
         els.selectModel.value = state.model;
+        if (els.apiTestResult) els.apiTestResult.classList.add('hidden');
         els.modalApi.classList.remove('hidden');
       }
       function closeApiModal() {
@@ -2414,6 +2417,39 @@
       els.btnOpenApiModal.addEventListener('click', openApiModal);
       els.btnCloseApiModal.addEventListener('click', closeApiModal);
       els.btnCancelApiModal.addEventListener('click', closeApiModal);
+      els.btnTestApiKey.addEventListener('click', async () => {
+        const key = els.inputApiKey.value.trim();
+        const model = els.selectModel.value;
+        if (!key) {
+          els.apiTestResult.className = 'px-3 py-2 rounded-xl text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200';
+          els.apiTestResult.textContent = '먼저 Gemini API 키를 입력해 주세요.';
+          return;
+        }
+        els.btnTestApiKey.disabled = true;
+        els.apiTestResult.className = 'px-3 py-2 rounded-xl text-xs font-medium border bg-slate-50 text-slate-600 border-slate-200';
+        els.apiTestResult.textContent = `${model} 연결 확인 중...`;
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply with OK.' }] }] })
+          });
+          if (res.ok) {
+            els.apiTestResult.className = 'px-3 py-2 rounded-xl text-xs font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200';
+            els.apiTestResult.textContent = `✓ 연결 성공! (${model}) — 이제 '저장 및 연결'을 눌러 주세요.`;
+          } else {
+            const err = await res.json().catch(() => ({}));
+            els.apiTestResult.className = 'px-3 py-2 rounded-xl text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200';
+            els.apiTestResult.textContent = `연결 실패 (${res.status}): ${err?.error?.message || '모델 또는 키를 확인해 주세요.'}`;
+          }
+        } catch (e) {
+          els.apiTestResult.className = 'px-3 py-2 rounded-xl text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200';
+          els.apiTestResult.textContent = `네트워크 오류: ${e.message || '연결할 수 없습니다.'}`;
+        } finally {
+          els.btnTestApiKey.disabled = false;
+        }
+      });
       els.btnSaveApiKey.addEventListener('click', () => {
         state.apiKey = els.inputApiKey.value.trim();
         state.model = els.selectModel.value;
