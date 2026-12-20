@@ -260,6 +260,7 @@
             <select id="selectTopic"
               class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
               <option value="daily">일상 스몰토크 & 근황 나누기</option>
+              <option value="drama">넷플릭스·미드 수다 (Emily in Paris · The Walking Dead)</option>
               <option value="cafe">해외 여행 · 카페 & 호텔 실전</option>
               <option value="edtech">글로벌 교육 · 에듀테크 교류</option>
               <option value="business">비즈니스 미팅 & 프레젠테이션 Q&A</option>
@@ -806,6 +807,52 @@
             }
           ]
         },
+        drama: {
+          label: '넷플릭스·미드 수다 (Emily in Paris · The Walking Dead)',
+          missions: [
+            { text: '재밌게 본 드라마·이유 말하기', keywords: ['emily', 'paris', 'walking', 'dead', 'netflix', 'show', 'drama', 'series', 'watch', 'binge', 'love', 'fun'] },
+            { text: '최애 캐릭터·명장면 소개', keywords: ['character', 'favorite', 'scene', 'episode', 'daryl', 'rick', 'gabriel', 'mindy', 'sylvie', 'glenn', 'funny', 'intense'] },
+            { text: '주인공이라면? 가정법 말하기', keywords: ['would', 'if', 'survive', 'paris', 'zombie', 'choose', 'live', 'try', 'imagine'] }
+          ],
+          openings: {
+            en: "Hey! I'm so excited to chat about TV shows today. I heard you really enjoyed Emily in Paris and The Walking Dead—such a fun contrast! Which one would you like to talk about first, and what hooked you?",
+            ko: "안녕하세요! 오늘 드라마 이야기를 나누게 되어 정말 신나요. '에밀리 인 파리'랑 '워킹 데드'를 재밌게 보셨다고 들었어요—분위기가 완전히 달라서 더 재밌는 조합이네요! 어떤 작품부터 이야기해 볼까요? 어떤 매력에 빠지셨나요?"
+          },
+          hints: [
+            "I loved Emily in Paris because the Parisian lifestyle and culture clashes are so fun!",
+            "The Walking Dead kept me on the edge of my seat—the characters are unforgettable.",
+            "They're totally different vibes, which is why I enjoyed switching between them!"
+          ],
+          turns: [
+            {
+              en: "That's such a great reason! Who was your favorite character in the show, and was there a scene that really stuck with you?",
+              ko: "정말 공감되는 이유네요! 그 드라마에서 가장 좋아했던 캐릭터는 누구였고, 특히 기억에 남는 명장면이 있었나요?",
+              hints: [
+                "I really liked Sylvie in Emily in Paris—she's so chic and sharp.",
+                "Daryl from The Walking Dead is my favorite because he's loyal and tough.",
+                "I loved the culture shock moments when Emily first started working in Paris."
+              ]
+            },
+            {
+              en: "I totally agree—that makes the story so compelling! Now for a fun 'what if' question: if you suddenly lived inside that world, how would you handle it?",
+              ko: "완전 공감해요—그래서 이야기가 훨씬 몰입감 있죠! 재미있는 상상 질문 하나 해볼게요. 만약 갑자기 그 드라마 속 세상에 살게 된다면 어떻게 대처하실 것 같아요?",
+              hints: [
+                "If I lived in Paris, I'd definitely learn French first and visit a new bakery every morning.",
+                "In a zombie apocalypse, I'd focus on building a trustworthy team right away.",
+                "Honestly, I'd much rather survive Parisian office politics than zombies!"
+              ]
+            },
+            {
+              en: "Haha, I love that answer! Talking about shows we genuinely enjoy is one of the best ways to practice natural English. Are there any other series on your watchlist next?",
+              ko: "하하, 정말 센스 있는 답변이에요! 진짜 재밌게 본 드라마 이야기를 나누는 게 자연스러운 영어 회화 연습에 최고죠. 다음에 보려고 찜해 둔 다른 시리즈도 있나요?",
+              hints: [
+                "I'm looking for another light comedy-drama like Emily in Paris.",
+                "I want to try watching English shows with English subtitles next.",
+                "Do you have any fun Netflix recommendations for English learners?"
+              ]
+            }
+          ]
+        },
         cafe: {
           label: '해외 여행 · 카페 & 호텔 실전',
           missions: [
@@ -1208,6 +1255,7 @@
           `Student Level: ${levelMap[state.level]}.`,
           `Learning Mode: ${state.mode === 'debate' ? 'Structured friendly debate (respectfully challenge their viewpoint and ask for reasons/examples)' : state.mode === 'roleplay' ? 'Realistic scenario roleplay with clear goals' : 'Relaxed free-talk conversation'}.`,
           `Conversation Topic: ${topicLabel}.`,
+          state.topic === 'drama' ? `Context: The student genuinely enjoyed watching "Emily in Paris" and "The Walking Dead" (and may mention other shows too). Chat enthusiastically like a fellow TV-show fan about characters, favorite scenes, culture clashes, and fun "what if you were in the show?" questions.` : '',
           `Correction Style: ${corrMap[state.correction]}`,
           state.customInstruction ? `Additional Rules: ${state.customInstruction}` : '',
           `Speak as if we are on a friendly 1-on-1 English phone call. Keep responses spoken-friendly (2-3 sentences max) and always end with a natural follow-up question.`
