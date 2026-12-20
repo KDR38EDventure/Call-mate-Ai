@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>CallMate AI — 나만의 AI 전화영어 챗봇</title>
-  <link rel="icon" type="image/png" href="./assets/emblem_icon.png" />
+  <link rel="icon" type="image/jpeg" href="./assets/baby_lion_kit/drk_lion_C_phone.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
@@ -153,8 +153,8 @@
   <header class="sticky top-0 z-30 bg-[#FFFDF7]/95 backdrop-blur border-b-2 border-[#1E293B]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3 min-w-0">
-        <img src="./assets/emblem_icon.png" alt="DR K CallMate AI 공식 엠블럼"
-          class="w-10 h-10 rounded-xl object-contain p-0.5 border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B] bg-[#FFFDF7] shrink-0" />
+        <img src="./assets/baby_lion_kit/drk_lion_C_phone.jpg" alt="DR K 아기 사자 전화기 마스코트"
+          class="w-10 h-10 rounded-xl object-cover border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B] bg-[#FDF7E7] shrink-0" />
         <div class="truncate flex items-center gap-2">
           <span class="font-retro-display font-bold text-[#1E293B] tracking-tight text-lg">CallMate AI</span>
           <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-[#F4B942] text-[#1E293B] border border-[#1E293B] font-retro-mono text-[10px] font-bold tracking-wider uppercase">90s TEL</span>
@@ -430,8 +430,8 @@
             <!-- Idle Welcome Card -->
             <div id="idleWelcome" class="h-full flex flex-col items-center justify-center text-center py-8 px-4 max-w-md mx-auto">
               <div class="relative mb-4">
-                <img src="./assets/mascot_teacher.png" alt="DR K 튜터 마스코트"
-                  class="w-28 h-28 rounded-2xl object-contain p-1.5 border-2 border-[#1E293B] shadow-[4px_4px_0_#1E293B] bg-[#FFFDF7]" />
+                <img src="./assets/baby_lion_kit/drk_lion_A_call.jpg" alt="DR K 전화영어 아기 사자 마스코트"
+                  class="w-28 h-28 rounded-2xl object-cover border-2 border-[#1E293B] shadow-[4px_4px_0_#1E293B] bg-[#FDF7E7]" />
                 <span class="absolute -bottom-2 -right-3 px-2 py-0.5 rounded-md bg-[#E85D4A] text-white border-2 border-[#1E293B] font-retro-mono text-[10px] font-bold tracking-wider shadow-[2px_2px_0_#1E293B]">ON AIR</span>
               </div>
               <h3 class="font-retro-display text-lg sm:text-xl font-bold text-[#1E293B]">나만의 AI 전화영어 시작하기</h3>
@@ -2107,6 +2107,14 @@
         const bestFeedbacks = state.messages.filter(m => m.feedback && m.feedback.better).slice(-2);
 
         els.summaryContent.innerHTML = `
+          <div class="flex items-center gap-3 p-3 rounded-xl bg-[#FDF7E7] border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B]">
+            <img src="./assets/baby_lion_kit/drk_lion_B_scholar.jpg" alt="DR K 아카데믹 아기 사자"
+              class="w-14 h-14 rounded-xl object-cover border-2 border-[#1E293B] shrink-0 bg-[#FDF7E7]" />
+            <div class="text-xs text-[#1E293B] leading-relaxed">
+              <div class="font-bold text-sm text-[#9B1B30]">수고했어요! 오늘의 스피킹 완료</div>
+              <div><strong>${escapeHtml(state.tutorName)}</strong> 튜터와 <strong>${escapeHtml(topicLabel)}</strong> 통화를 마쳤습니다. 오늘 누적 <strong>${state.dailyTurns}문장</strong>을 말했어요!</div>
+            </div>
+          </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
               <div class="text-[11px] text-slate-500">통화 시간</div>
