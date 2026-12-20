@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>CallMate AI — 나만의 AI 전화영어 챗봇</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -214,8 +215,8 @@
 
             <div>
               <label for="selectGeminiVoice" class="block text-[11px] text-slate-500 mb-1">Gemini AI 원어민 목소리 (현재 응답 속도 최적화를 위해 비활성화됨 — 음성은 브라우저 기본 음성 사용)</label>
-              <select id="selectGeminiVoice"
-                class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <select id="selectGeminiVoice" disabled
+                class="w-full px-2.5 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-lg opacity-60 cursor-not-allowed focus:outline-none">
                 <option value="Kore">Kore (차분하고 명확한 여성 튜터)</option>
                 <option value="Leda">Leda (밝고 친근한 여성 튜터)</option>
                 <option value="Charon">Charon (신뢰감 있는 남성 코치)</option>
@@ -260,7 +261,7 @@
       </section>
 
       <!-- CENTER / RIGHT COLUMN: Live Phone Call + Notes -->
-      <section id="panelCall" class="lg:col-span-8 flex flex-col gap-4">
+      <section id="panelCall" class="lg:col-span-8 flex lg:flex flex-col gap-4">
         <!-- Desktop Sub-tabs (Call vs Notes) -->
         <div class="hidden lg:flex items-center justify-between">
           <div class="inline-flex bg-slate-200/70 p-1 rounded-xl">
@@ -497,10 +498,10 @@
           <label for="selectModel" class="block text-xs font-semibold text-slate-700 mb-1">사용할 Gemini 모델</label>
           <select id="selectModel"
             class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (초경량·빠른 응답 · 추천)</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash (최신 추천 · 빠른 대화)</option>
-            <option value="gemini-3.6-flash">gemini-3.6-flash (무료 등급 안정)</option>
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (고성능 무료 등급)</option>
+            <option value="gemini-2.5-flash-lite" selected>gemini-2.5-flash-lite (초경량·빠른 응답 · 추천)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (균형·고품질 대화)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash (안정 폴백)</option>
+            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (경량 폴백)</option>
           </select>
         </div>
       </div>
@@ -838,14 +839,16 @@
         speed: 1.0,
         showHints: true,
         apiKey: '',
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-2.5-flash-lite',
         inCall: false,
+        callSessionId: 0,
         callSeconds: 0,
         timerId: null,
         demoTurnIndex: 0,
         isSpeaking: false,
         isListening: false,
         isLoading: false,
+        lastHints: [],
         messages: [],
         notes: [],
         history: [],
@@ -854,29 +857,46 @@
       };
 
       // --- STORAGE HELPERS (safe try/catch) ---
+      function getLocalDateKey(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+      function safeJsonParse(raw, fallback) {
+        if (!raw) return fallback;
+        try {
+          return JSON.parse(raw);
+        } catch (e) {
+          return fallback;
+        }
+      }
+      const VALID_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
       function loadStorage() {
         try {
           const savedKey = localStorage.getItem('callmate_api_key');
           if (savedKey) state.apiKey = savedKey;
           const savedModel = localStorage.getItem('callmate_model');
-          const validModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
-          if (savedModel && validModels.includes(savedModel)) {
+          if (savedModel && VALID_MODELS.includes(savedModel)) {
             state.model = savedModel;
           } else {
-            state.model = 'gemini-3.5-flash-lite';
+            state.model = 'gemini-2.5-flash-lite';
           }
-          const savedNotes = localStorage.getItem('callmate_notes');
-          if (savedNotes) state.notes = JSON.parse(savedNotes);
-          const savedHistory = localStorage.getItem('callmate_history');
-          if (savedHistory) state.history = JSON.parse(savedHistory);
-          const today = new Date().toISOString().slice(0, 10);
-          const savedStats = JSON.parse(localStorage.getItem('callmate_stats') || '{}');
+          const parsedNotes = safeJsonParse(localStorage.getItem('callmate_notes'), []);
+          state.notes = Array.isArray(parsedNotes) ? parsedNotes : [];
+          const parsedHistory = safeJsonParse(localStorage.getItem('callmate_history'), []);
+          state.history = Array.isArray(parsedHistory) ? parsedHistory : [];
+          const today = getLocalDateKey(0);
+          const rawStats = safeJsonParse(localStorage.getItem('callmate_stats'), {});
+          const savedStats = (rawStats && typeof rawStats === 'object' && !Array.isArray(rawStats)) ? rawStats : {};
           if (savedStats.lastActiveDate === today) {
-            state.dailyTurns = savedStats.dailyTurns || 0;
-            state.streak = savedStats.streak || 1;
+            state.dailyTurns = Number(savedStats.dailyTurns) || 0;
+            state.streak = Number(savedStats.streak) || 1;
           } else {
-            const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-            state.streak = (savedStats.lastActiveDate === yesterday) ? (savedStats.streak || 1) + 1 : 1;
+            const yesterday = getLocalDateKey(-1);
+            state.streak = (savedStats.lastActiveDate === yesterday) ? (Number(savedStats.streak) || 1) + 1 : 1;
             state.dailyTurns = 0;
           }
           state.lastActiveDate = today;
@@ -892,7 +912,7 @@
           localStorage.setItem('callmate_notes', JSON.stringify(state.notes));
           localStorage.setItem('callmate_history', JSON.stringify(state.history));
           localStorage.setItem('callmate_stats', JSON.stringify({
-            lastActiveDate: state.lastActiveDate || new Date().toISOString().slice(0, 10),
+            lastActiveDate: state.lastActiveDate || getLocalDateKey(0),
             dailyTurns: state.dailyTurns,
             streak: state.streak
           }));
@@ -1155,14 +1175,17 @@
         let lastStatus = '';
         const TTS_TIMEOUT_MS = 12000;
         for (const ttsModel of ttsModels) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent`;
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
           let res;
           try {
             res = await fetch(url, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': state.apiKey
+              },
               body: JSON.stringify({
                 contents: [{ parts: [{ text: `Read the following English sentence aloud naturally as a friendly tutor: ${text}` }] }],
                 generationConfig: {
@@ -1322,6 +1345,7 @@
       // doesn't have to tap the mic button for every turn of the call.
       function autoRestartListening() {
         if (!state.inCall || state.isListening || state.isSpeaking || state.isLoading) return;
+        if (state.isShadowRecording || !els.modalShadowing.classList.contains('hidden')) return;
         if (!SpeechRecognitionAPI || micPermissionBlocked) return;
         startListening();
       }
@@ -1464,21 +1488,24 @@
             parts: [{ text: m.en }]
           }));
 
-        const candidateModels = [state.model, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
+        const candidateModels = [state.model, ...VALID_MODELS]
           .filter((v, i, a) => v && a.indexOf(v) === i);
 
         let data = null;
         let lastErr = '';
         const REQUEST_TIMEOUT_MS = 15000;
         for (const modelName of candidateModels) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
           let res;
           try {
             res = await fetch(url, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': state.apiKey
+              },
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sysPrompt }] },
                 contents,
@@ -1531,6 +1558,7 @@
       async function handleUserTurn(text) {
         const clean = text.trim();
         if (!clean || !state.inCall || state.isLoading) return;
+        const sessionId = state.callSessionId;
 
         state.messages.push({
           id: 'u_' + Date.now(),
@@ -1570,6 +1598,11 @@
           };
         }
 
+        if (!state.inCall || state.callSessionId !== sessionId) {
+          state.isLoading = false;
+          return;
+        }
+
         state.isLoading = false;
         const tutorMsg = {
           id: 't_' + Date.now(),
@@ -1592,7 +1625,9 @@
 
       // --- CALL LIFECYCLE ---
       function startCall() {
+        state.callSessionId++;
         state.inCall = true;
+        state.isLoading = false;
         state.callSeconds = 0;
         state.demoTurnIndex = 0;
         state.messages = [];
@@ -1638,8 +1673,10 @@
       }
 
       function endCall() {
+        state.callSessionId++;
+        state.isLoading = false;
         stopListening();
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        stopAllSpeech();
         if (state.timerId) {
           clearInterval(state.timerId);
           state.timerId = null;
@@ -1871,14 +1908,15 @@
       }
 
       function renderSuggestedReplies(hints) {
-        if (!state.inCall || !state.showHints || !hints || hints.length === 0) {
+        state.lastHints = Array.isArray(hints) ? hints : [];
+        if (!state.inCall || !state.showHints || state.lastHints.length === 0) {
           els.suggestedRepliesBar.classList.add('hidden');
           els.suggestedRepliesList.innerHTML = '';
           return;
         }
         els.suggestedRepliesBar.classList.remove('hidden');
         els.suggestedRepliesList.innerHTML = '';
-        hints.forEach(h => {
+        state.lastHints.forEach(h => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'text-left text-xs px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-600 hover:text-white text-slate-700 border border-indigo-200 transition-colors';
@@ -2007,7 +2045,8 @@
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
       // --- RESPONSIVE TAB SWITCHING ---
@@ -2090,6 +2129,7 @@
       els.toggleShowHints.addEventListener('change', (e) => {
         state.showHints = e.target.checked;
         if (!state.showHints) els.suggestedRepliesBar.classList.add('hidden');
+        else renderSuggestedReplies(state.lastHints);
       });
 
       els.btnCopyPrompt.addEventListener('click', () => {
@@ -2284,6 +2324,8 @@
       // Shadowing Modal Logic
       let shadowRec = null;
       function openShadowingModal(text) {
+        stopListening();
+        stopAllSpeech();
         state.shadowTarget = text || '';
         els.shadowTargetText.textContent = state.shadowTarget;
         els.shadowResultBox.classList.add('hidden');
@@ -2374,24 +2416,43 @@
         if (state.apiKey) {
           els.btnKoHelp.disabled = true;
           try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-            const res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: `Translate the following Korean thought into 1 natural spoken English sentence suitable for a phone conversation. Return ONLY the English sentence without quotes:
-${text}` }] }]
-              })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              const translated = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().replace(/^["']|["']$/g, '');
-              if (translated) {
-                els.inputMessage.value = translated;
-                showToast('자연스러운 영어 문장으로 변환했습니다! 전송을 눌러 보세요.');
+            const candidateModels = [state.model, ...VALID_MODELS]
+              .filter((v, i, a) => v && a.indexOf(v) === i);
+            const HELPER_TIMEOUT_MS = 12000;
+            let translated = '';
+            for (const modelName of candidateModels) {
+              const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), HELPER_TIMEOUT_MS);
+              let res;
+              try {
+                res = await fetch(url, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': state.apiKey
+                  },
+                  body: JSON.stringify({
+                    contents: [{ parts: [{ text: `Translate the following Korean thought into 1 natural spoken English sentence suitable for a phone conversation. Return ONLY the English sentence without quotes:\n${text}` }] }]
+                  }),
+                  signal: controller.signal
+                });
+              } catch (fetchErr) {
+                continue;
+              } finally {
+                clearTimeout(timeoutId);
               }
+              if (res.ok) {
+                const data = await res.json();
+                translated = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().replace(/^["']|["']$/g, '');
+                if (translated) break;
+              }
+            }
+            if (translated) {
+              els.inputMessage.value = translated;
+              showToast('자연스러운 영어 문장으로 변환했습니다! 전송을 눌러 보세요.');
             } else {
-              throw new Error('API error');
+              throw new Error('empty');
             }
           } catch (e) {
             showToast('영문 변환에 실패했습니다. 잠시 후 다시 시도해 주세요.');
@@ -2475,6 +2536,7 @@ ${text}` }] }]
 
       // --- INIT ---
       loadStorage();
+      updateDailyStatsUI();
       renderPresets();
       updateCallHeader();
       updateApiStatusUI();
