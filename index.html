@@ -385,8 +385,8 @@
           <!-- Active Call Bar -->
           <div class="retro-lcd px-4 sm:px-5 py-3.5 text-[#FBF5E6] flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div id="callAvatar" class="w-11 h-11 rounded-full bg-[#2A9D8F] flex items-center justify-center font-retro-display font-bold text-lg shrink-0 border-2 border-[#FBF5E6] shadow-[2px_2px_0_rgba(0,0,0,0.35)]">
-                E
+              <div id="callAvatar" class="w-11 h-11 rounded-full bg-[#FDF7E7] overflow-hidden flex items-center justify-center shrink-0 border-2 border-[#FBF5E6] shadow-[2px_2px_0_rgba(0,0,0,0.35)]">
+                <img src="./assets/baby_lion_kit/drk_lion_I_break.png" alt="Emma" class="w-full h-full object-cover" />
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -530,9 +530,13 @@
               </span>
               <button id="btnCloseQuiz" type="button" class="text-xs text-slate-500 hover:text-slate-800">닫기</button>
             </div>
-            <div class="bg-white rounded-xl p-4 border border-indigo-100 space-y-2.5 text-center">
-              <div class="text-xs text-slate-500">아래 상황/팁에 맞는 영어 표현을 소리 내어 말해 보세요</div>
-              <div id="quizHintText" class="text-sm font-semibold text-slate-800"></div>
+            <div class="bg-[#FFFDF7] rounded-xl p-4 border-2 border-[#1E293B] space-y-2.5 text-center">
+              <div class="flex flex-col items-center gap-2">
+                <img src="./assets/baby_lion_kit/drk_lion_G_counsel.png" alt="DR K 복습 경청 아기 사자"
+                  class="w-14 h-14 rounded-xl object-cover border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B] bg-[#FDF7E7]" />
+                <div class="text-xs text-slate-600 font-medium">아래 상황/팁에 맞는 영어 표현을 소리 내어 말해 보세요</div>
+              </div>
+              <div id="quizHintText" class="text-sm font-bold text-[#1E293B]"></div>
               <div id="quizAnswerBox" class="hidden pt-3 border-t border-slate-100 space-y-2">
                 <div id="quizAnswerText" class="text-base font-bold text-indigo-700"></div>
                 <button id="btnQuizListen" type="button"
@@ -652,9 +656,15 @@
         </button>
       </div>
 
-      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-        <div class="text-[11px] font-semibold text-slate-500">목표 문장 (소리 내어 따라 말해 보세요)</div>
-        <div id="shadowTargetText" class="text-base font-bold text-slate-900 leading-relaxed"></div>
+      <div class="p-4 rounded-xl bg-[#FDF7E7] border-2 border-[#1E293B] space-y-3">
+        <div class="flex items-start gap-3">
+          <img src="./assets/baby_lion_kit/drk_lion_H_pitch.png" alt="DR K 무대 피칭 아기 사자"
+            class="w-14 h-14 rounded-xl object-cover border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B] bg-[#FDF7E7] shrink-0" />
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-[#9B1B30]">목표 문장 (자신 있게 소리 내어 따라 말해 보세요)</div>
+            <div id="shadowTargetText" class="text-base font-bold text-[#1E293B] leading-relaxed mt-0.5"></div>
+          </div>
+        </div>
         <div class="flex items-center gap-2">
           <button id="btnShadowPlayNormal" type="button"
             class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-medium">
@@ -703,7 +713,8 @@
           color: 'bg-indigo-500',
           style: 'warm, encouraging, conversational American English tutor who keeps replies natural and concise',
           defaultTopic: 'daily',
-          geminiVoice: 'Kore'
+          geminiVoice: 'Kore',
+          avatar: './assets/baby_lion_kit/drk_lion_I_break.png'
         },
         {
           id: 'oliver',
@@ -714,7 +725,8 @@
           color: 'bg-emerald-600',
           style: 'articulate British business communication coach focusing on clarity, structure, and polished phrasing',
           defaultTopic: 'business',
-          geminiVoice: 'Charon'
+          geminiVoice: 'Charon',
+          avatar: './assets/baby_lion_kit/drk_lion_H_pitch.png'
         },
         {
           id: 'sophia',
@@ -725,7 +737,8 @@
           color: 'bg-sky-500',
           style: 'upbeat Australian global educator and travel companion who loves discussing international exchange and culture',
           defaultTopic: 'edtech',
-          geminiVoice: 'Leda'
+          geminiVoice: 'Leda',
+          avatar: './assets/baby_lion_kit/drk_lion_E_edtech.jpg'
         },
         {
           id: 'marcus',
@@ -736,7 +749,8 @@
           color: 'bg-violet-600',
           style: 'thoughtful American academic mentor who helps structure arguments clearly for seminars and interviews',
           defaultTopic: 'interview',
-          geminiVoice: 'Fenrir'
+          geminiVoice: 'Fenrir',
+          avatar: './assets/baby_lion_kit/drk_lion_B_scholar.jpg'
         }
       ];
 
@@ -1835,7 +1849,7 @@
           }`;
           btn.innerHTML = `
             <div class="flex items-center gap-2">
-              <span class="w-7 h-7 rounded-full ${p.color} text-white text-xs font-bold flex items-center justify-center shrink-0">${p.name.charAt(0)}</span>
+              <img src="${p.avatar}" alt="${escapeHtml(p.name)}" class="w-8 h-8 rounded-full object-cover border-2 border-[#1E293B] bg-[#FDF7E7] shrink-0" />
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-900 truncate">${p.name}</div>
                 <div class="text-[10px] text-slate-500 truncate">${p.accent}</div>
@@ -1864,8 +1878,8 @@
 
       function updateCallHeader() {
         const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
-        els.callAvatar.textContent = (state.tutorName || 'A').charAt(0).toUpperCase();
-        els.callAvatar.className = `w-11 h-11 rounded-full ${preset.color} flex items-center justify-center font-bold text-lg shrink-0 ring-2 ring-white/20`;
+        els.callAvatar.innerHTML = `<img src="${preset.avatar}" alt="${escapeHtml(state.tutorName || 'AI Tutor')}" class="w-full h-full object-cover" />`;
+        els.callAvatar.className = 'w-11 h-11 rounded-full bg-[#FDF7E7] overflow-hidden flex items-center justify-center shrink-0 border-2 border-[#FBF5E6] shadow-[2px_2px_0_rgba(0,0,0,0.35)]';
         els.callTutorTitle.textContent = state.tutorName || 'AI Tutor';
         els.callAccentBadge.textContent = state.accent;
 
@@ -2030,8 +2044,10 @@
 
         if (state.notes.length === 0) {
           els.notesList.innerHTML = `
-            <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200">
-              <p class="text-xs text-slate-500">아직 저장된 표현이 없습니다.<br/>통화 중 튜터의 <strong>+ 노트 저장</strong> 버튼을 눌러 표현을 모아보세요.</p>
+            <div class="text-center py-7 px-4 rounded-xl bg-[#FDF7E7] border-2 border-dashed border-[#1E293B]/40">
+              <img src="./assets/baby_lion_kit/drk_lion_D_lecture.png" alt="DR K 칠판 강의 아기 사자"
+                class="w-20 h-20 mx-auto mb-3 rounded-2xl object-cover border-2 border-[#1E293B] shadow-[3px_3px_0_#1E293B] bg-[#FDF7E7]" />
+              <p class="text-xs text-[#1E293B] leading-relaxed">아직 저장된 표현이 없습니다.<br/>통화 중 튜터의 <strong>+ 노트 저장</strong> 버튼을 눌러 나만의 영어 칠판을 채워보세요!</p>
             </div>
           `;
         } else {
@@ -2106,12 +2122,16 @@
         const doneMissions = state.missionsCompleted.filter(Boolean).length;
         const bestFeedbacks = state.messages.filter(m => m.feedback && m.feedback.better).slice(-2);
 
+        const goalAchieved = doneMissions >= 3 || state.dailyTurns >= 10;
+        const summaryImg = goalAchieved ? './assets/baby_lion_kit/drk_lion_F_mentor.jpg' : './assets/baby_lion_kit/drk_lion_B_scholar.jpg';
+        const summaryTitle = goalAchieved ? '대단해요! 오늘의 목표를 달성했어요!' : '수고했어요! 오늘의 스피킹 완료';
+
         els.summaryContent.innerHTML = `
           <div class="flex items-center gap-3 p-3 rounded-xl bg-[#FDF7E7] border-2 border-[#1E293B] shadow-[2px_2px_0_#1E293B]">
-            <img src="./assets/baby_lion_kit/drk_lion_B_scholar.jpg" alt="DR K 아카데믹 아기 사자"
+            <img src="${summaryImg}" alt="DR K 아기 사자 리포트 배지"
               class="w-14 h-14 rounded-xl object-cover border-2 border-[#1E293B] shrink-0 bg-[#FDF7E7]" />
             <div class="text-xs text-[#1E293B] leading-relaxed">
-              <div class="font-bold text-sm text-[#9B1B30]">수고했어요! 오늘의 스피킹 완료</div>
+              <div class="font-bold text-sm text-[#9B1B30]">${summaryTitle}</div>
               <div><strong>${escapeHtml(state.tutorName)}</strong> 튜터와 <strong>${escapeHtml(topicLabel)}</strong> 통화를 마쳤습니다. 오늘 누적 <strong>${state.dailyTurns}문장</strong>을 말했어요!</div>
             </div>
           </div>
