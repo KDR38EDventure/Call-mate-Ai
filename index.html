@@ -1638,6 +1638,9 @@
             role: m.role === 'user' ? 'user' : 'model',
             parts: [{ text: m.en }]
           }));
+        if (contents.length > 0 && contents[0].role !== 'user') {
+          contents.unshift({ role: 'user', parts: [{ text: 'Hello! I just picked up the phone call.' }] });
+        }
 
         const candidateModels = [state.model, ...VALID_MODELS]
           .filter((v, i, a) => v && a.indexOf(v) === i);
@@ -1649,6 +1652,13 @@
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+          const genConfig = {
+            temperature: 0.75,
+            responseMimeType: 'application/json'
+          };
+          if (modelName.startsWith('gemini-2.5')) {
+            genConfig.thinkingConfig = { thinkingBudget: 0 };
+          }
           let res;
           try {
             res = await fetch(url, {
@@ -1660,13 +1670,7 @@
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sysPrompt }] },
                 contents,
-                generationConfig: {
-                  temperature: 0.75,
-                  responseMimeType: 'application/json',
-                  // This is a short conversational reply, not a reasoning task —
-                  // skip the model's internal "thinking" pass to cut latency.
-                  thinkingConfig: { thinkingBudget: 0 }
-                }
+                generationConfig: genConfig
               }),
               signal: controller.signal
             });
